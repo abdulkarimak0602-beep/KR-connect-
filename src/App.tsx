@@ -50,7 +50,7 @@ function loadPrefs(): StoredPrefs {
     selectedServerId: 'bd-dhk-1',
     adBlocking: false,
     dnsId: 'automatic',
-    bypassIds: [],
+    bypassIds: DEFAULT_SPLIT_APPS.filter((a) => a.bypassVpn).map((a) => a.id),
   };
 }
 
@@ -229,6 +229,18 @@ export default function App() {
         app.id === id ? { ...app, bypassVpn: !app.bypassVpn } : app
       )
     );
+  };
+
+  const handleBypassBdVoip = () => {
+    setSplitApps((prev) =>
+      prev.map((app) =>
+        app.category === 'BD VoIP' ? { ...app, bypassVpn: true } : app
+      )
+    );
+  };
+
+  const handleClearSplitApps = () => {
+    setSplitApps((prev) => prev.map((app) => ({ ...app, bypassVpn: false })));
   };
 
   const handleInstallAction = async () => {
@@ -430,6 +442,8 @@ export default function App() {
         <SplitTunnelSheet
           apps={splitApps}
           onToggleApp={handleToggleSplitApp}
+          onBypassBdVoip={handleBypassBdVoip}
+          onClearAll={handleClearSplitApps}
           onClose={() => setActiveSheet(null)}
         />
       )}

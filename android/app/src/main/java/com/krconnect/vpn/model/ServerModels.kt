@@ -48,7 +48,12 @@ object ServerCatalog {
             code = "BD",
             name = "Bangladesh",
             servers = listOf(
-                VpnServer("bd-dhk-1", "BD", "Bangladesh", "Gaming/VoIP", "UDP", 42, "103.191.178.187")
+                VpnServer("bd-dhk-1", "BD", "Bangladesh", "Dhaka · Gaming/VoIP 1", "UDP", 42, "103.191.178.187"),
+                VpnServer("bd-dhk-2", "BD", "Bangladesh", "Dhaka · Gaming/VoIP 2", "UDP", 39, "103.191.178.212"),
+                VpnServer("bd-dhk-3", "BD", "Bangladesh", "Dhaka · Low Latency", "UDP", 35, "103.191.179.44"),
+                VpnServer("bd-ctg-1", "BD", "Bangladesh", "Chattogram · Gaming/VoIP", "UDP", 44, "103.145.140.52"),
+                VpnServer("bd-syl-1", "BD", "Bangladesh", "Sylhet · VoIP Direct", "UDP", 47, "103.133.175.18"),
+                VpnServer("bd-khl-1", "BD", "Bangladesh", "Khulna · Gaming/VoIP", "UDP", 46, "103.106.118.67")
             )
         ),
         CountryGroup(
@@ -162,4 +167,37 @@ object ServerCatalog {
         .first { it.code == "BD" }
         .servers
         .first()
+}
+
+data class SplitTunnelApp(
+    val id: String,
+    val packageName: String,
+    val name: String,
+    val category: String,
+    val defaultBypass: Boolean = false
+)
+
+object SplitTunnelCatalog {
+    val apps: List<SplitTunnelApp> = listOf(
+        SplitTunnelApp("bd-brilliant", "com.brilliant.connect.com.bd", "Brilliant Connect", "BD VoIP", true),
+        SplitTunnelApp("bd-alaap", "com.alaap.app", "Alaap (BTCL)", "BD VoIP", true),
+        SplitTunnelApp("bd-amberit", "com.amberit.dialer", "Amber IT IP Phone", "BD VoIP", true),
+        SplitTunnelApp("bd-kotha", "com.bs.kotha", "Kotha", "BD VoIP", true),
+        SplitTunnelApp("voip-imo", "com.imo.android.imoim", "imo", "VoIP Calling"),
+        SplitTunnelApp("voip-whatsapp", "com.whatsapp", "WhatsApp", "VoIP Calling"),
+        SplitTunnelApp("voip-whatsapp-biz", "com.whatsapp.w4b", "WhatsApp Business", "VoIP Calling"),
+        SplitTunnelApp("voip-viber", "com.viber.voip", "Viber", "VoIP Calling"),
+        SplitTunnelApp("voip-messenger", "com.facebook.orca", "Messenger", "VoIP Calling"),
+        SplitTunnelApp("voip-telegram", "org.telegram.messenger", "Telegram", "Messaging"),
+        SplitTunnelApp("voip-discord", "com.discord", "Discord", "Voice & Chat"),
+        SplitTunnelApp("app-pubg", "com.tencent.ig", "PUBG Mobile", "Gaming"),
+        SplitTunnelApp("app-youtube", "com.google.android.youtube", "YouTube", "Media"),
+        SplitTunnelApp("app-chrome", "com.android.chrome", "Chrome", "Browser"),
+        SplitTunnelApp("app-spotify", "com.spotify.music", "Spotify", "Audio")
+    )
+
+    val defaultBypassPackages: Set<String> = apps
+        .filter { it.defaultBypass }
+        .map { it.packageName }
+        .toSet()
 }

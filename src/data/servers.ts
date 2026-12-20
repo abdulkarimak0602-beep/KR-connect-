@@ -31,7 +31,12 @@ export const COUNTRY_GROUPS: CountryGroup[] = [
     code: 'BD',
     name: 'Bangladesh',
     servers: [
-      { id: 'bd-dhk-1', countryCode: 'BD', countryName: 'Bangladesh', name: 'Gaming/VoIP', city: 'Dhaka', protocol: 'UDP', pingMs: 42, publicIp: '103.191.178.187', loadPercent: 34 },
+      { id: 'bd-dhk-1', countryCode: 'BD', countryName: 'Bangladesh', name: 'Dhaka · Gaming/VoIP 1', city: 'Dhaka', protocol: 'UDP', pingMs: 42, publicIp: '103.191.178.187', loadPercent: 34 },
+      { id: 'bd-dhk-2', countryCode: 'BD', countryName: 'Bangladesh', name: 'Dhaka · Gaming/VoIP 2', city: 'Dhaka', protocol: 'UDP', pingMs: 39, publicIp: '103.191.178.212', loadPercent: 26 },
+      { id: 'bd-dhk-3', countryCode: 'BD', countryName: 'Bangladesh', name: 'Dhaka · Low Latency', city: 'Dhaka', protocol: 'UDP', pingMs: 35, publicIp: '103.191.179.44', loadPercent: 21 },
+      { id: 'bd-ctg-1', countryCode: 'BD', countryName: 'Bangladesh', name: 'Chattogram · Gaming/VoIP', city: 'Chattogram', protocol: 'UDP', pingMs: 44, publicIp: '103.145.140.52', loadPercent: 29 },
+      { id: 'bd-syl-1', countryCode: 'BD', countryName: 'Bangladesh', name: 'Sylhet · VoIP Direct', city: 'Sylhet', protocol: 'UDP', pingMs: 47, publicIp: '103.133.175.18', loadPercent: 18 },
+      { id: 'bd-khl-1', countryCode: 'BD', countryName: 'Bangladesh', name: 'Khulna · Gaming/VoIP', city: 'Khulna', protocol: 'UDP', pingMs: 46, publicIp: '103.106.118.67', loadPercent: 22 },
     ],
   },
   {
@@ -171,12 +176,19 @@ export const DNS_OPTIONS: DnsOption[] = [
 ];
 
 export const DEFAULT_SPLIT_APPS: SplitTunnelApp[] = [
-  { id: 'app-1', packageName: 'com.google.android.youtube', name: 'YouTube', category: 'Media', bypassVpn: false },
-  { id: 'app-2', packageName: 'com.android.chrome', name: 'Chrome', category: 'Browser', bypassVpn: false },
-  { id: 'app-3', packageName: 'com.whatsapp', name: 'WhatsApp', category: 'Messaging', bypassVpn: false },
-  { id: 'app-4', packageName: 'org.telegram.messenger', name: 'Telegram', category: 'Messaging', bypassVpn: false },
-  { id: 'app-5', packageName: 'com.discord', name: 'Discord', category: 'Voice & Chat', bypassVpn: false },
-  { id: 'app-6', packageName: 'com.spotify.music', name: 'Spotify', category: 'Audio', bypassVpn: false },
-  { id: 'app-7', packageName: 'com.tencent.ig', name: 'PUBG Mobile', category: 'Gaming', bypassVpn: false },
-  { id: 'app-8', packageName: 'com.mobile.banking', name: 'Local Banking', category: 'Finance', bypassVpn: false },
+  { id: 'bd-brilliant', packageName: 'com.brilliant.connect.com.bd', name: 'Brilliant Connect', category: 'BD VoIP', bypassVpn: true },
+  { id: 'bd-alaap', packageName: 'com.alaap.app', name: 'Alaap (BTCL)', category: 'BD VoIP', bypassVpn: true },
+  { id: 'bd-amberit', packageName: 'com.amberit.dialer', name: 'Amber IT IP Phone', category: 'BD VoIP', bypassVpn: true },
+  { id: 'bd-kotha', packageName: 'com.bs.kotha', name: 'Kotha', category: 'BD VoIP', bypassVpn: true },
+  { id: 'voip-imo', packageName: 'com.imo.android.imoim', name: 'imo', category: 'VoIP Calling', bypassVpn: false },
+  { id: 'voip-whatsapp', packageName: 'com.whatsapp', name: 'WhatsApp', category: 'VoIP Calling', bypassVpn: false },
+  { id: 'voip-whatsapp-biz', packageName: 'com.whatsapp.w4b', name: 'WhatsApp Business', category: 'VoIP Calling', bypassVpn: false },
+  { id: 'voip-viber', packageName: 'com.viber.voip', name: 'Viber', category: 'VoIP Calling', bypassVpn: false },
+  { id: 'voip-messenger', packageName: 'com.facebook.orca', name: 'Messenger', category: 'VoIP Calling', bypassVpn: false },
+  { id: 'voip-telegram', packageName: 'org.telegram.messenger', name: 'Telegram', category: 'Messaging', bypassVpn: false },
+  { id: 'voip-discord', packageName: 'com.discord', name: 'Discord', category: 'Voice & Chat', bypassVpn: false },
+  { id: 'app-pubg', packageName: 'com.tencent.ig', name: 'PUBG Mobile', category: 'Gaming', bypassVpn: false },
+  { id: 'app-youtube', packageName: 'com.google.android.youtube', name: 'YouTube', category: 'Media', bypassVpn: false },
+  { id: 'app-chrome', packageName: 'com.android.chrome', name: 'Chrome', category: 'Browser', bypassVpn: false },
+  { id: 'app-spotify', packageName: 'com.spotify.music', name: 'Spotify', category: 'Audio', bypassVpn: false },
 ];

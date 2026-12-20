@@ -95,58 +95,83 @@ export const DnsSheet: React.FC<DnsSheetProps> = ({ selectedDnsId, onSelect, onC
 interface SplitTunnelSheetProps {
   apps: SplitTunnelApp[];
   onToggleApp: (id: string) => void;
+  onBypassBdVoip: () => void;
+  onClearAll: () => void;
   onClose: () => void;
 }
 
 export const SplitTunnelSheet: React.FC<SplitTunnelSheetProps> = ({
   apps,
   onToggleApp,
+  onBypassBdVoip,
+  onClearAll,
   onClose,
-}) => (
-  <SheetWrapper
-    title="Split tunnelling"
-    subtitle="Select apps that bypass the encrypted VPN tunnel"
-    onClose={onClose}
-  >
-    <div className="max-h-[55vh] divide-y divide-black/[0.06] overflow-y-auto rounded-2xl border border-black/[0.07] dark:divide-white/[0.06] dark:border-white/[0.07]">
-      {apps.map((app) => (
-        <div
-          key={app.id}
-          className="flex min-h-[60px] items-center justify-between gap-4 px-4 py-3"
+}) => {
+  const bypassedCount = apps.filter((a) => a.bypassVpn).length;
+  return (
+    <SheetWrapper
+      title="Split tunnelling"
+      subtitle="Route selected VoIP and calling apps directly outside the VPN tunnel"
+      onClose={onClose}
+    >
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onBypassBdVoip}
+          className="min-h-[38px] rounded-full bg-[#CCFF00] px-4 py-1.5 text-xs font-semibold text-[#111211] transition-all hover:brightness-95"
         >
-          <div className="min-w-0">
-            <div className="truncate text-[15px] font-semibold text-[#111211] dark:text-[#F4F5F3]">
-              {app.name}
-            </div>
-            <div className="truncate text-xs text-[#5E635C] dark:text-[#9CA19A]">
-              {app.category} · {app.packageName}
-            </div>
-          </div>
+          Bypass BD VoIP Apps
+        </button>
+        {bypassedCount > 0 && (
           <button
             type="button"
-            role="switch"
-            aria-checked={app.bypassVpn}
-            aria-label={`Bypass VPN for ${app.name}`}
-            onClick={() => onToggleApp(app.id)}
-            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
-              app.bypassVpn
-                ? 'border-[#CCFF00] bg-[#CCFF00]'
-                : 'border-black/15 bg-[#E6E8E3] dark:border-white/15 dark:bg-[#2B2D2A]'
-            }`}
+            onClick={onClearAll}
+            className="min-h-[38px] rounded-full border border-black/15 px-4 py-1.5 text-xs font-semibold text-[#111211] transition-colors hover:bg-black/5 dark:border-white/15 dark:text-[#F4F5F3] dark:hover:bg-white/5"
           >
-            <span
-              className={`inline-block h-5 w-5 transform rounded-full transition-transform ${
-                app.bypassVpn
-                  ? 'translate-x-6 bg-[#111211]'
-                  : 'translate-x-1 bg-[#6E736B] dark:bg-[#9CA19A]'
-              }`}
-            />
+            Clear All ({bypassedCount})
           </button>
-        </div>
-      ))}
-    </div>
-  </SheetWrapper>
-);
+        )}
+      </div>
+      <div className="max-h-[48vh] divide-y divide-black/[0.06] overflow-y-auto rounded-2xl border border-black/[0.07] dark:divide-white/[0.06] dark:border-white/[0.07]">
+        {apps.map((app) => (
+          <div
+            key={app.id}
+            className="flex min-h-[60px] items-center justify-between gap-4 px-4 py-3"
+          >
+            <div className="min-w-0">
+              <div className="truncate text-[15px] font-semibold text-[#111211] dark:text-[#F4F5F3]">
+                {app.name}
+              </div>
+              <div className="truncate text-xs text-[#5E635C] dark:text-[#9CA19A]">
+                {app.category} · {app.packageName}
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={app.bypassVpn}
+              aria-label={`Bypass VPN for ${app.name}`}
+              onClick={() => onToggleApp(app.id)}
+              className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                app.bypassVpn
+                  ? 'border-[#CCFF00] bg-[#CCFF00]'
+                  : 'border-black/15 bg-[#E6E8E3] dark:border-white/15 dark:bg-[#2B2D2A]'
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full transition-transform ${
+                  app.bypassVpn
+                    ? 'translate-x-6 bg-[#111211]'
+                    : 'translate-x-1 bg-[#6E736B] dark:bg-[#9CA19A]'
+                }`}
+              />
+            </button>
+          </div>
+        ))}
+      </div>
+    </SheetWrapper>
+  );
+};
 
 export const PrivacySheet: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   <SheetWrapper

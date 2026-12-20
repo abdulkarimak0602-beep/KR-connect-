@@ -384,9 +384,14 @@ class KRConnectVpnService : VpnService() {
             .addRoute("0.0.0.0", 0)
             .addDnsServer(dnsAddress)
             .setMtu(1420)
+            .allowBypass()
 
-        bypassedPackages.forEach { pkg ->
-            runCatching { builder.addDisallowedApplication(pkg) }
+        runCatching { builder.addDisallowedApplication(packageName) }
+
+        bypassedPackages.distinct().forEach { pkg ->
+            if (pkg.isNotBlank() && pkg != packageName) {
+                runCatching { builder.addDisallowedApplication(pkg) }
+            }
         }
 
         // Note: Connect your WireGuard / OpenVPN / custom transport socket here and
@@ -451,6 +456,7 @@ class KRConnectVpnService : VpnService() {
 const MAIN_ACTIVITY_KT = `package com.krconnect.vpn
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
@@ -464,6 +470,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.krconnect.vpn.model.ServerCatalog
+import com.krconnect.vpn.model.SplitTunnelCatalog
 import com.krconnect.vpn.model.VpnServer
 import com.krconnect.vpn.ui.KRConnectScreen
 import com.krconnect.vpn.ui.theme.KRConnectTheme
@@ -475,12 +482,17 @@ class MainActivity : ComponentActivity() {
 
     private var pendingServer: VpnServer? = null
     private var pendingDns: String = "1.1.1.1"
+    private var pendingBypassPackages: Set<String> = SplitTunnelCatalog.defaultBypassPackages
+
+    private val prefs by lazy {
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
 
     private val vpnConsentLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            pendingServer?.let { startVpnService(it, pendingDns) }
+            pendingServer?.let { startVpnService(it, pendingDns, pendingBypassPackages) }
         }
     }
 
@@ -488,12 +500,32 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        val initialBypass = prefs.getStringSet(KEY_BYPASS_PACKAGES, null)
+            ?.toSet()
+            ?: SplitTunnelCatalog.defaultBypassPackages
+
         setContent {
             var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
             var selectedServer by remember { mutableStateOf(ServerCatalog.defaultServer) }
             var adBlocking by remember { mutableStateOf(false) }
             var selectedDns by remember { mutableStateOf("Automatic") }
+            var bypassedPackages by remember { mutableStateOf(initialBypass) }
             val tunnelState by KRConnectVpnService.tunnelState.collectAsState()
+
+            fun resolvedDnsAddress(dnsLabel: String): String = when {
+                dnsLabel.contains("1.1.1.1") -> "1.1.1.1"
+                dnsLabel.contains("9.9.9.9") -> "9.9.9.9"
+                adBlocking -> "94.140.14.14"
+                else -> "1.1.1.1"
+            }
+
+            fun saveBypassPackages(updated: Set<String>) {
+                bypassedPackages = updated
+                prefs.edit().putStringSet(KEY_BYPASS_PACKAGES, updated).apply()
+                if (tunnelState == TunnelState.CONNECTED) {
+                    requestVpnAndConnect(selectedServer, resolvedDnsAddress(selectedDns), updated)
+                }
+            }
 
             KRConnectTheme(themeMode = themeMode) {
                 KRConnectScreen(
@@ -501,42 +533,88 @@ class MainActivity : ComponentActivity() {
                     selectedServer = selectedServer,
                     adBlocking = adBlocking,
                     selectedDns = selectedDns,
+                    bypassedPackages = bypassedPackages,
                     themeMode = themeMode,
                     onToggleConnection = {
                         if (tunnelState == TunnelState.CONNECTED) {
                             stopVpnService()
                         } else {
-                            requestVpnAndConnect(selectedServer, "1.1.1.1")
+                            requestVpnAndConnect(
+                                selectedServer,
+                                resolvedDnsAddress(selectedDns),
+                                bypassedPackages
+                            )
                         }
                     },
                     onSelectServer = { server ->
                         selectedServer = server
-                        requestVpnAndConnect(server, "1.1.1.1")
+                        requestVpnAndConnect(
+                            server,
+                            resolvedDnsAddress(selectedDns),
+                            bypassedPackages
+                        )
                     },
-                    onToggleAdBlocking = { adBlocking = it },
-                    onSelectDns = { selectedDns = it },
+                    onToggleAdBlocking = { enabled ->
+                        adBlocking = enabled
+                        if (tunnelState == TunnelState.CONNECTED) {
+                            requestVpnAndConnect(
+                                selectedServer,
+                                if (enabled) "94.140.14.14" else resolvedDnsAddress(selectedDns),
+                                bypassedPackages
+                            )
+                        }
+                    },
+                    onSelectDns = { dns ->
+                        selectedDns = dns
+                        if (tunnelState == TunnelState.CONNECTED) {
+                            requestVpnAndConnect(selectedServer, resolvedDnsAddress(dns), bypassedPackages)
+                        }
+                    },
+                    onToggleBypassPackage = { pkg ->
+                        val updated = if (pkg in bypassedPackages) bypassedPackages - pkg else bypassedPackages + pkg
+                        saveBypassPackages(updated)
+                    },
+                    onBypassBdVoipApps = {
+                        saveBypassPackages(bypassedPackages + SplitTunnelCatalog.defaultBypassPackages)
+                    },
+                    onClearBypassPackages = {
+                        saveBypassPackages(emptySet())
+                    },
                     onThemeModeChange = { themeMode = it }
                 )
             }
         }
     }
 
-    private fun requestVpnAndConnect(server: VpnServer, dns: String) {
+    private fun requestVpnAndConnect(
+        server: VpnServer,
+        dns: String,
+        bypassPackages: Set<String>
+    ) {
         val intent = VpnService.prepare(this)
         if (intent != null) {
             pendingServer = server
             pendingDns = dns
+            pendingBypassPackages = bypassPackages
             vpnConsentLauncher.launch(intent)
         } else {
-            startVpnService(server, dns)
+            startVpnService(server, dns, bypassPackages)
         }
     }
 
-    private fun startVpnService(server: VpnServer, dns: String) {
+    private fun startVpnService(
+        server: VpnServer,
+        dns: String,
+        bypassPackages: Set<String>
+    ) {
         val serviceIntent = Intent(this, KRConnectVpnService::class.java).apply {
             action = KRConnectVpnService.ACTION_CONNECT
             putExtra(KRConnectVpnService.EXTRA_SERVER_NAME, server.countryName)
             putExtra(KRConnectVpnService.EXTRA_DNS, dns)
+            putStringArrayListExtra(
+                KRConnectVpnService.EXTRA_BYPASS_PACKAGES,
+                ArrayList(bypassPackages)
+            )
         }
         startForegroundService(serviceIntent)
     }
@@ -546,6 +624,11 @@ class MainActivity : ComponentActivity() {
             action = KRConnectVpnService.ACTION_DISCONNECT
         }
         startService(serviceIntent)
+    }
+
+    companion object {
+        private const val PREFS_NAME = "kr_connect_prefs"
+        private const val KEY_BYPASS_PACKAGES = "bypass_packages"
     }
 }
 `;
@@ -589,6 +672,39 @@ ${entries}
         .servers
         .first()
 }
+
+data class SplitTunnelApp(
+    val id: String,
+    val packageName: String,
+    val name: String,
+    val category: String,
+    val defaultBypass: Boolean = false
+)
+
+object SplitTunnelCatalog {
+    val apps: List<SplitTunnelApp> = listOf(
+        SplitTunnelApp("bd-brilliant", "com.brilliant.connect.com.bd", "Brilliant Connect", "BD VoIP", true),
+        SplitTunnelApp("bd-alaap", "com.alaap.app", "Alaap (BTCL)", "BD VoIP", true),
+        SplitTunnelApp("bd-amberit", "com.amberit.dialer", "Amber IT IP Phone", "BD VoIP", true),
+        SplitTunnelApp("bd-kotha", "com.bs.kotha", "Kotha", "BD VoIP", true),
+        SplitTunnelApp("voip-imo", "com.imo.android.imoim", "imo", "VoIP Calling"),
+        SplitTunnelApp("voip-whatsapp", "com.whatsapp", "WhatsApp", "VoIP Calling"),
+        SplitTunnelApp("voip-whatsapp-biz", "com.whatsapp.w4b", "WhatsApp Business", "VoIP Calling"),
+        SplitTunnelApp("voip-viber", "com.viber.voip", "Viber", "VoIP Calling"),
+        SplitTunnelApp("voip-messenger", "com.facebook.orca", "Messenger", "VoIP Calling"),
+        SplitTunnelApp("voip-telegram", "org.telegram.messenger", "Telegram", "Messaging"),
+        SplitTunnelApp("voip-discord", "com.discord", "Discord", "Voice & Chat"),
+        SplitTunnelApp("app-pubg", "com.tencent.ig", "PUBG Mobile", "Gaming"),
+        SplitTunnelApp("app-youtube", "com.google.android.youtube", "YouTube", "Media"),
+        SplitTunnelApp("app-chrome", "com.android.chrome", "Chrome", "Browser"),
+        SplitTunnelApp("app-spotify", "com.spotify.music", "Spotify", "Audio")
+    )
+
+    val defaultBypassPackages: Set<String> = apps
+        .filter { it.defaultBypass }
+        .map { it.packageName }
+        .toSet()
+}
 `;
 }
 
@@ -622,6 +738,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.krconnect.vpn.model.ServerCatalog
+import com.krconnect.vpn.model.SplitTunnelCatalog
 import com.krconnect.vpn.model.VpnServer
 import com.krconnect.vpn.ui.theme.LimeAccent
 import com.krconnect.vpn.ui.theme.ThemeMode
@@ -635,11 +752,15 @@ fun KRConnectScreen(
     selectedServer: VpnServer,
     adBlocking: Boolean,
     selectedDns: String,
+    bypassedPackages: Set<String>,
     themeMode: ThemeMode,
     onToggleConnection: () -> Unit,
     onSelectServer: (VpnServer) -> Unit,
     onToggleAdBlocking: (Boolean) -> Unit,
     onSelectDns: (String) -> Unit,
+    onToggleBypassPackage: (String) -> Unit,
+    onBypassBdVoipApps: () -> Unit,
+    onClearBypassPackages: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit
 ) {
     var activeTab by remember { mutableStateOf(NavTab.HOME) }
@@ -686,10 +807,14 @@ fun KRConnectScreen(
                     selectedServer = selectedServer,
                     adBlocking = adBlocking,
                     selectedDns = selectedDns,
+                    bypassedPackages = bypassedPackages,
                     onToggleConnection = onToggleConnection,
                     onOpenLocations = { activeTab = NavTab.LOCATIONS },
                     onToggleAdBlocking = onToggleAdBlocking,
-                    onSelectDns = onSelectDns
+                    onSelectDns = onSelectDns,
+                    onToggleBypassPackage = onToggleBypassPackage,
+                    onBypassBdVoipApps = onBypassBdVoipApps,
+                    onClearBypassPackages = onClearBypassPackages
                 )
                 NavTab.LOCATIONS -> LocationsTab(
                     selectedServer = selectedServer,
@@ -754,12 +879,17 @@ private fun HomeTab(
     selectedServer: VpnServer,
     adBlocking: Boolean,
     selectedDns: String,
+    bypassedPackages: Set<String>,
     onToggleConnection: () -> Unit,
     onOpenLocations: () -> Unit,
     onToggleAdBlocking: (Boolean) -> Unit,
-    onSelectDns: (String) -> Unit
+    onSelectDns: (String) -> Unit,
+    onToggleBypassPackage: (String) -> Unit,
+    onBypassBdVoipApps: () -> Unit,
+    onClearBypassPackages: () -> Unit
 ) {
     val isConnected = tunnelState == TunnelState.CONNECTED
+    var showSplitDialog by remember { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -876,9 +1006,101 @@ private fun HomeTab(
                         }
                         ChevronVectorIcon(color = MaterialTheme.colorScheme.onSurfaceVariant, down = false)
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showSplitDialog = true }
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text("Split tunnelling", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                if (bypassedPackages.isEmpty()) "All apps use the VPN"
+                                else "\${bypassedPackages.size} apps bypass VPN",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        ChevronVectorIcon(color = MaterialTheme.colorScheme.onSurfaceVariant, down = false)
+                    }
                 }
             }
         }
+    }
+
+    if (showSplitDialog) {
+        AlertDialog(
+            onDismissRequest = { showSplitDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Split tunnelling", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Route selected VoIP and calling apps directly outside the VPN tunnel.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onBypassBdVoipApps,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = LimeAccent,
+                                contentColor = Color(0xFF111211)
+                            ),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("Bypass BD VoIP", fontSize = 12.sp)
+                        }
+                        if (bypassedPackages.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = onClearBypassPackages,
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text("Clear", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp)
+                    ) {
+                        items(SplitTunnelCatalog.apps, key = { it.id }) { app ->
+                            val isBypassed = app.packageName in bypassedPackages
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggleBypassPackage(app.packageName) }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(app.name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "\${app.category} · \${app.packageName}",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = isBypassed,
+                                    onCheckedChange = { onToggleBypassPackage(app.packageName) }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSplitDialog = false }) {
+                    Text("Done", color = LimeAccent)
+                }
+            }
+        )
     }
 }
 
@@ -1195,7 +1417,7 @@ const README_MD = [
   'This archive contains the complete native Android Studio project for **KR Connect** (`com.krconnect.vpn`), including:',
   '- Material 3 Jetpack Compose UI matching the dark-first electric-lime design (`KRConnectScreen.kt`)',
   '- Native `android.net.VpnService` foreground service scaffolding (`KRConnectVpnService.kt`)',
-  '- All 17 countries and 36 servers (`ServerModels.kt`)',
+  '- All 17 countries and 41 servers including 6 Bangladesh Gaming/VoIP (UDP) nodes (`ServerModels.kt`)',
   '- System / Light / Dark theme support (`Theme.kt`)',
   '',
   '## How to Build the APK',

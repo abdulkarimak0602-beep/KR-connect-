@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.krconnect.vpn.model.ServerCatalog
+import com.krconnect.vpn.model.SplitTunnelCatalog
 import com.krconnect.vpn.model.VpnServer
 import com.krconnect.vpn.ui.theme.LimeAccent
 import com.krconnect.vpn.ui.theme.ThemeMode
@@ -41,11 +42,15 @@ fun KRConnectScreen(
     selectedServer: VpnServer,
     adBlocking: Boolean,
     selectedDns: String,
+    bypassedPackages: Set<String>,
     themeMode: ThemeMode,
     onToggleConnection: () -> Unit,
     onSelectServer: (VpnServer) -> Unit,
     onToggleAdBlocking: (Boolean) -> Unit,
     onSelectDns: (String) -> Unit,
+    onToggleBypassPackage: (String) -> Unit,
+    onBypassBdVoipApps: () -> Unit,
+    onClearBypassPackages: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit
 ) {
     var activeTab by remember { mutableStateOf(NavTab.HOME) }
@@ -92,10 +97,14 @@ fun KRConnectScreen(
                     selectedServer = selectedServer,
                     adBlocking = adBlocking,
                     selectedDns = selectedDns,
+                    bypassedPackages = bypassedPackages,
                     onToggleConnection = onToggleConnection,
                     onOpenLocations = { activeTab = NavTab.LOCATIONS },
                     onToggleAdBlocking = onToggleAdBlocking,
-                    onSelectDns = onSelectDns
+                    onSelectDns = onSelectDns,
+                    onToggleBypassPackage = onToggleBypassPackage,
+                    onBypassBdVoipApps = onBypassBdVoipApps,
+                    onClearBypassPackages = onClearBypassPackages
                 )
                 NavTab.LOCATIONS -> LocationsTab(
                     selectedServer = selectedServer,
@@ -160,12 +169,17 @@ private fun HomeTab(
     selectedServer: VpnServer,
     adBlocking: Boolean,
     selectedDns: String,
+    bypassedPackages: Set<String>,
     onToggleConnection: () -> Unit,
     onOpenLocations: () -> Unit,
     onToggleAdBlocking: (Boolean) -> Unit,
-    onSelectDns: (String) -> Unit
+    onSelectDns: (String) -> Unit,
+    onToggleBypassPackage: (String) -> Unit,
+    onBypassBdVoipApps: () -> Unit,
+    onClearBypassPackages: () -> Unit
 ) {
     val isConnected = tunnelState == TunnelState.CONNECTED
+    var showSplitDialog by remember { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -282,9 +296,101 @@ private fun HomeTab(
                         }
                         ChevronVectorIcon(color = MaterialTheme.colorScheme.onSurfaceVariant, down = false)
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showSplitDialog = true }
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text("Split tunnelling", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                if (bypassedPackages.isEmpty()) "All apps use the VPN"
+                                else "${bypassedPackages.size} apps bypass VPN",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        ChevronVectorIcon(color = MaterialTheme.colorScheme.onSurfaceVariant, down = false)
+                    }
                 }
             }
         }
+    }
+
+    if (showSplitDialog) {
+        AlertDialog(
+            onDismissRequest = { showSplitDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Split tunnelling", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Route selected VoIP and calling apps directly outside the VPN tunnel.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onBypassBdVoipApps,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = LimeAccent,
+                                contentColor = Color(0xFF111211)
+                            ),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("Bypass BD VoIP", fontSize = 12.sp)
+                        }
+                        if (bypassedPackages.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = onClearBypassPackages,
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Text("Clear", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp)
+                    ) {
+                        items(SplitTunnelCatalog.apps, key = { it.id }) { app ->
+                            val isBypassed = app.packageName in bypassedPackages
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggleBypassPackage(app.packageName) }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(app.name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "${app.category} · ${app.packageName}",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = isBypassed,
+                                    onCheckedChange = { onToggleBypassPackage(app.packageName) }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSplitDialog = false }) {
+                    Text("Done", color = LimeAccent)
+                }
+            }
+        )
     }
 }
 

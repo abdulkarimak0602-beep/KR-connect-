@@ -46,9 +46,14 @@ class KRConnectVpnService : VpnService() {
             .addRoute("0.0.0.0", 0)
             .addDnsServer(dnsAddress)
             .setMtu(1420)
+            .allowBypass()
 
-        bypassedPackages.forEach { pkg ->
-            runCatching { builder.addDisallowedApplication(pkg) }
+        runCatching { builder.addDisallowedApplication(packageName) }
+
+        bypassedPackages.distinct().forEach { pkg ->
+            if (pkg.isNotBlank() && pkg != packageName) {
+                runCatching { builder.addDisallowedApplication(pkg) }
+            }
         }
 
         vpnInterface?.close()

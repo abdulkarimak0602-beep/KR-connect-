@@ -53,7 +53,8 @@ object ServerCatalog {
                 VpnServer("bd-dhk-3", "BD", "Bangladesh", "Dhaka · Low Latency", "UDP", 35, "103.191.179.44"),
                 VpnServer("bd-ctg-1", "BD", "Bangladesh", "Chattogram · Gaming/VoIP", "UDP", 44, "103.145.140.52"),
                 VpnServer("bd-syl-1", "BD", "Bangladesh", "Sylhet · VoIP Direct", "UDP", 47, "103.133.175.18"),
-                VpnServer("bd-khl-1", "BD", "Bangladesh", "Khulna · Gaming/VoIP", "UDP", 46, "103.106.118.67")
+                VpnServer("bd-khl-1", "BD", "Bangladesh", "Khulna · Gaming/VoIP", "UDP", 46, "103.106.118.67"),
+                VpnServer("bd-dhk-https-1", "BD", "Bangladesh", "Dhaka · HTTPS", "HTTPS", 1437, "157.10.175.15")
             )
         ),
         CountryGroup(

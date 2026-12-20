@@ -37,6 +37,7 @@ export const COUNTRY_GROUPS: CountryGroup[] = [
       { id: 'bd-ctg-1', countryCode: 'BD', countryName: 'Bangladesh', name: 'Chattogram · Gaming/VoIP', city: 'Chattogram', protocol: 'UDP', pingMs: 44, publicIp: '103.145.140.52', loadPercent: 29 },
       { id: 'bd-syl-1', countryCode: 'BD', countryName: 'Bangladesh', name: 'Sylhet · VoIP Direct', city: 'Sylhet', protocol: 'UDP', pingMs: 47, publicIp: '103.133.175.18', loadPercent: 18 },
       { id: 'bd-khl-1', countryCode: 'BD', countryName: 'Bangladesh', name: 'Khulna · Gaming/VoIP', city: 'Khulna', protocol: 'UDP', pingMs: 46, publicIp: '103.106.118.67', loadPercent: 22 },
+      { id: 'bd-dhk-https-1', countryCode: 'BD', countryName: 'Bangladesh', name: 'Dhaka · HTTPS', city: 'Dhaka', protocol: 'HTTPS', pingMs: 1437, publicIp: '157.10.175.15', loadPercent: 24 },
     ],
   },
   {

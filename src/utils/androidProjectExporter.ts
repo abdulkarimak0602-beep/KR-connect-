@@ -1417,7 +1417,7 @@ const README_MD = [
   'This archive contains the complete native Android Studio project for **KR Connect** (`com.krconnect.vpn`), including:',
   '- Material 3 Jetpack Compose UI matching the dark-first electric-lime design (`KRConnectScreen.kt`)',
   '- Native `android.net.VpnService` foreground service scaffolding (`KRConnectVpnService.kt`)',
-  '- All 17 countries and 41 servers including 6 Bangladesh Gaming/VoIP (UDP) nodes (`ServerModels.kt`)',
+  '- All 17 countries and 42 servers including 7 Bangladesh nodes (6 Gaming/VoIP UDP + 1 HTTPS) (`ServerModels.kt`)',
   '- System / Light / Dark theme support (`Theme.kt`)',
   '',
   '## How to Build the APK',
